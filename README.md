@@ -92,6 +92,30 @@ Local scanning works 100% offline with zero configuration. When you encounter un
 
 ---
 
+## Screenshots
+
+### 3-Pane Smart Workbench & Explainable Safety Inspector (Midnight Aurora)
+<p align="center">
+  <img src="./docs/screenshots/workspace-overview.png" alt="NexoDisk Smart Workbench & Safety Inspector" width="92%" />
+</p>
+
+### AI Deep Inspection for Unknown Directories (BYOK · Metadata-Only)
+<p align="center">
+  <img src="./docs/screenshots/ai-inspection.png" alt="NexoDisk AI Deep Inspection" width="92%" />
+</p>
+
+### Multi-Provider AI & API Key Configuration (`⌘,`)
+<p align="center">
+  <img src="./docs/screenshots/settings-ai.png" alt="NexoDisk AI Settings & API Key Presets" width="92%" />
+</p>
+
+### 6 Curated Matte Themes Shared with NexoTerm (Solarized Dark)
+<p align="center">
+  <img src="./docs/screenshots/settings-themes.png" alt="NexoDisk Matte Themes & Solarized Dark" width="92%" />
+</p>
+
+---
+
 ## Project Architecture
 
 ```text

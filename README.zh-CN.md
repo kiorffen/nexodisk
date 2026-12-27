@@ -92,6 +92,30 @@ curl -fsSL https://raw.githubusercontent.com/kiorffen/nexodisk/main/install.sh |
 
 ---
 
+## 界面预览
+
+### 智能清理舱与可解释安全检查器（Midnight Aurora）
+<p align="center">
+  <img src="./docs/screenshots/workspace-overview.png" alt="NexoDisk 智能清理舱与可解释安全检查器" width="92%" />
+</p>
+
+### AI 深度研判与未知目录识别（BYOK · 仅传脱敏元数据）
+<p align="center">
+  <img src="./docs/screenshots/ai-inspection.png" alt="NexoDisk AI 深度研判与未知目录识别" width="92%" />
+</p>
+
+### AI 扫描与多服务商 API Key 配置（`⌘,`）
+<p align="center">
+  <img src="./docs/screenshots/settings-ai.png" alt="NexoDisk AI 扫描与 API Key 配置" width="92%" />
+</p>
+
+### 6 套 NexoTerm 同源无反光磨砂主题（Solarized Dark）
+<p align="center">
+  <img src="./docs/screenshots/settings-themes.png" alt="NexoDisk 偏好设置与多主题配色" width="92%" />
+</p>
+
+---
+
 ## 技术架构
 
 ```text
