@@ -1,0 +1,22 @@
+<svg viewBox="0 0 1024 1024" width="1024" height="1024" xmlns="http://www.w3.org/2000/svg">
+  <!-- NexoDisk 方案 1：扇区切片 (Sector Slice) · 极光暗蓝零反光哑光矢量 -->
+  <rect width="1024" height="1024" rx="232" fill="#0F172A" />
+  <rect x="24" y="24" width="976" height="976" rx="208" fill="none" stroke="#334155" stroke-width="8" />
+  <!-- 底层哑光圆轨 -->
+  <circle cx="488" cy="536" r="272" fill="none" stroke="#1E293B" stroke-width="120" />
+  <!-- 主空间弧（天蓝） -->
+  <circle cx="488" cy="536" r="272" fill="none" stroke="#38BDF8" stroke-width="120"
+    stroke-dasharray="840 1712" stroke-dashoffset="-60" stroke-linecap="round"
+    transform="rotate(105 488 536)" />
+  <!-- 结构数据弧（柔紫） -->
+  <circle cx="488" cy="536" r="272" fill="none" stroke="#A78BFA" stroke-width="120"
+    stroke-dasharray="312 1712" stroke-dashoffset="-992" stroke-linecap="round"
+    transform="rotate(105 488 536)" />
+  <!-- 向右上方轻盈剥离的“安全可清理”扇片（薄荷青） -->
+  <g transform="translate(56, -56)">
+    <path d="M536 224 A304 304 0 0 1 784 472" fill="none" stroke="#2DD4BF" stroke-width="112" stroke-linecap="round" />
+  </g>
+  <!-- 中心极简轴芯点 -->
+  <circle cx="488" cy="536" r="64" fill="#1E293B" stroke="#334155" stroke-width="16" />
+  <circle cx="488" cy="536" r="24" fill="#2DD4BF" />
+</svg>
