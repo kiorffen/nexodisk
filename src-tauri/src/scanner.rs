@@ -667,6 +667,152 @@ fn scan_unknown_app_support(
     entries
 }
 
+/// 兜底扫描用户主目录 `~/` 下一级非保护大目录及点目录（解决 `~/swift-download/`、`~/.local`、`~/.nvm` 等漏扫盲区）
+fn scan_unknown_home_dirs(
+    app: Option<&AppHandle>,
+    home: &Path,
+    min_bytes: u64,
+    known_paths: &HashSet<PathBuf>,
+    base_found_bytes: u64,
+) -> Vec<ScanEntry> {
+    let rd = match fs::read_dir(home) {
+        Ok(r) => r,
+        Err(_) => return Vec::new(),
+    };
+
+    // 跳过系统/个人保护根目录、已单独处理的目录，以及易导致重复统计或跨盘挂载的目录
+    let skip_names = [
+        "Library",
+        "Desktop",
+        "Documents",
+        "Downloads",
+        "Pictures",
+        "Movies",
+        "Music",
+        "Public",
+        "Applications",
+        "Applications (Parallels)",
+        "Parallels",
+        ".Trash",
+        ".ssh",
+        ".gnupg",
+        ".aws",
+        ".mounty",
+    ];
+
+    // 收集所有已被内置规则精确覆盖的路径的「主目录一级根名」（如 `.gradle/caches` -> `.gradle`），避免整目录重复计入
+    let covered_top_names: HashSet<String> = known_paths
+        .iter()
+        .filter_map(|p| {
+            let rel = p.strip_prefix(home).ok()?;
+            let first = rel.components().next()?;
+            Some(first.as_os_str().to_string_lossy().to_string())
+        })
+        .collect();
+
+    let dirs: Vec<PathBuf> = rd
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| {
+            let meta = match fs::symlink_metadata(p) {
+                Ok(m) => m,
+                Err(_) => return false,
+            };
+            // 严格跳过软链接，防止把外置硬盘（如 /Volumes/...）误扫入主盘容量
+            if meta.file_type().is_symlink() || !meta.is_dir() {
+                return false;
+            }
+            if known_paths.contains(p) {
+                return false;
+            }
+            let name = p
+                .file_name()
+                .map(|s| s.to_string_lossy().to_string())
+                .unwrap_or_default();
+            if skip_names.contains(&name.as_str()) || covered_top_names.contains(&name) {
+                return false;
+            }
+            true
+        })
+        .collect();
+
+    let total_dirs = dirs.len().max(1);
+    let done_counter = AtomicUsize::new(0);
+    let found_counter = AtomicU64::new(base_found_bytes);
+
+    let mut entries: Vec<ScanEntry> = dirs
+        .par_iter()
+        .filter_map(|p| {
+            if is_scan_cancelled() {
+                return None;
+            }
+            let name = p.file_name()?.to_string_lossy().to_string();
+            let m = measure_path_with_children(p, 8, RiskLevel::Warn);
+            let done = done_counter.fetch_add(1, Ordering::Relaxed) + 1;
+            let total_found = if m.size_bytes >= min_bytes {
+                found_counter.fetch_add(m.size_bytes, Ordering::Relaxed) + m.size_bytes
+            } else {
+                found_counter.load(Ordering::Relaxed)
+            };
+
+            if let Some(handle) = app {
+                if done == 1 || done % 4 == 0 || done == total_dirs {
+                    let _ = handle.emit(
+                        "scan-progress",
+                        ScanProgressEvent {
+                            phase: "home-unknown".to_string(),
+                            current_target: format!(
+                                "正在扫描主目录大项 ({}/{})：~/{}",
+                                done, total_dirs, name
+                            ),
+                            completed: done,
+                            total: total_dirs,
+                            found_bytes: total_found,
+                        },
+                    );
+                }
+            }
+
+            if m.size_bytes < min_bytes {
+                return None;
+            }
+
+            let is_dot = name.starts_with('.');
+            Some(ScanEntry {
+                id: format!("unknown-home-{}", name.to_lowercase().replace(' ', "-")),
+                name: format!("主目录{} · {}", if is_dot { "隐藏项" } else { "目录" }, name),
+                path: p.to_string_lossy().to_string(),
+                display_path: to_display_path(p, home),
+                category: if is_dot { ScanCategory::Dev } else { ScanCategory::Large },
+                category_label: "主目录大项".to_string(),
+                size_bytes: m.size_bytes,
+                file_count: m.file_count,
+                cloud_skipped_count: m.cloud_skipped,
+                risk: RiskLevel::Warn,
+                source: EntrySource::Unknown,
+                last_modified_days: m.last_modified_days,
+                last_used_label: format_last_used(m.last_modified_days),
+                rebuildable: false,
+                summary: format!(
+                    "位于用户主目录下的{}「~/{}」（未命中内置规则，常见于临时下载、本地工具链或独立项目目录）。",
+                    if is_dot { "隐藏配置/工具链目录" } else { "文件夹" },
+                    name
+                ),
+                impact: "请先确认用途或下钻查看子项；也可点击「AI 深度分析」判断能否安全移至废纸篓。".to_string(),
+                suggested_command: None,
+                is_dir: true,
+                can_delete: !is_hard_protected(p, home),
+                children: m.top_children,
+                ai_verdict: None,
+            })
+        })
+        .collect();
+
+    entries.sort_by(|a, b| b.size_bytes.cmp(&a.size_bytes));
+    entries.truncate(20);
+    entries
+}
+
 /// 核心纯本地智能扫描逻辑（可被 Tauri 命令和单元测试共用，完全不依赖 API Key）
 pub fn run_smart_scan_core(
     app: Option<&AppHandle>,
@@ -793,7 +939,26 @@ pub fn run_smart_scan_core(
         scan_unknown_app_support(app, &home, min_bytes, &known_paths, found_before_unknown);
     entries.extend(unknown_entries);
 
-    // 5. 按物理体积降序排列
+    // 5. 兜底扫描主目录 `~/` 下一级非保护大目录及点目录（如 ~/swift-download、~/.local、~/.nvm 等）
+    let found_before_home: u64 = entries.iter().map(|e| e.size_bytes).sum();
+    let home_unknown_entries =
+        scan_unknown_home_dirs(app, &home, min_bytes, &known_paths, found_before_home);
+    entries.extend(home_unknown_entries);
+
+    // 精确去重：swiftpm-cache 位于 ~/Library/Caches 下，从 user-caches 扣除其大小以免总额虚报
+    if let Some((swiftpm_bytes, swiftpm_files)) = entries
+        .iter()
+        .find(|e| e.id == "swiftpm-cache")
+        .map(|e| (e.size_bytes, e.file_count))
+    {
+        if let Some(caches) = entries.iter_mut().find(|e| e.id == "user-caches") {
+            caches.size_bytes = caches.size_bytes.saturating_sub(swiftpm_bytes);
+            caches.file_count = caches.file_count.saturating_sub(swiftpm_files);
+            caches.children.retain(|c| c.name != "org.swift.swiftpm");
+        }
+    }
+
+    // 6. 按物理体积降序排列
     entries.sort_by(|a, b| b.size_bytes.cmp(&a.size_bytes));
 
     let scanned_files: u64 = entries.iter().map(|e| e.file_count).sum();
@@ -979,6 +1144,20 @@ mod tests {
             report.entries.len(),
             report.scanned_files
         );
+        for e in report.entries.iter().take(15) {
+            println!(
+                "  - [{}] {} ({:.1} MB) -> {}",
+                match e.source {
+                    EntrySource::Builtin => "builtin",
+                    EntrySource::Unknown => "unknown",
+                    EntrySource::Ai => "ai",
+                    EntrySource::Custom => "custom",
+                },
+                e.name,
+                e.size_bytes as f64 / (1024.0 * 1024.0),
+                e.display_path
+            );
+        }
         assert!(report.duration_ms < 60_000, "智能扫描耗时不应超过 60 秒");
     }
 }

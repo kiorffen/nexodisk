@@ -22,9 +22,12 @@ export function TitleBar({ theme }: TitleBarProps) {
     volumes,
     activeVolumeMount,
     report,
+    navTab,
     scanning,
+    appsScanning,
     aiScanning,
     runSmartScan,
+    scanInstalledApps,
     scanDirectory,
     pickAndScanDirectory,
     runBatchAiScan,
@@ -201,11 +204,13 @@ export function TitleBar({ theme }: TitleBarProps) {
         <button
           type="button"
           onClick={() =>
-            report?.mode === "directory"
-              ? scanDirectory(report.targetPath, false)
-              : runSmartScan()
+            navTab === "apps"
+              ? scanInstalledApps()
+              : report?.mode === "directory"
+                ? scanDirectory(report.targetPath, false)
+                : runSmartScan()
           }
-          disabled={scanning}
+          disabled={scanning || appsScanning}
           title="重新扫描当前视图"
           className="h-7 w-7 rounded-md border flex items-center justify-center transition hover:opacity-90 disabled:opacity-40"
           style={{
@@ -214,7 +219,7 @@ export function TitleBar({ theme }: TitleBarProps) {
             color: theme.ui.textMuted,
           }}
         >
-          <RefreshCw className={`w-3.5 h-3.5 ${scanning ? "animate-spin" : ""}`} />
+          <RefreshCw className={`w-3.5 h-3.5 ${scanning || appsScanning ? "animate-spin" : ""}`} />
         </button>
 
         <button

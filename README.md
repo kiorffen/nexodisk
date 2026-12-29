@@ -18,7 +18,7 @@
 
 <p align="center">
   <a href="https://github.com/kiorffen/nexodisk/releases"><img src="https://img.shields.io/github/v/release/kiorffen/nexodisk?style=flat-square&color=38bdf8" alt="Release" /></a>
-  <img src="https://img.shields.io/badge/macOS%20DMG-2.34%20MiB-34d399?style=flat-square" alt="Bundle Size" />
+  <img src="https://img.shields.io/badge/macOS%20DMG-2.53%20MiB-34d399?style=flat-square" alt="Bundle Size" />
   <img src="https://img.shields.io/badge/APFS%20Scan-~1.3s-2dd4bf?style=flat-square" alt="APFS Scan Speed" />
   <img src="https://img.shields.io/badge/AI%20Analysis-BYOK%20Optional-a78bfa?style=flat-square" alt="AI BYOK" />
   <img src="https://img.shields.io/badge/Tauri%20v2-Rust-f97316?style=flat-square" alt="Tauri v2" />
@@ -33,11 +33,11 @@ Existing macOS disk tools tend to split into two extremes:
 - **Pure disk visualizers** (DaisyDisk, OmniDiskSweeper, GrandPerspective) show *where* space went, but leave you guessing whether deleting a folder inside `~/Library/Application Support`, `~/Library/Developer`, or `~/.cache` will break your apps or lose data.
 - **Black-box commercial cleaners** (CleanMyMac, etc.) are heavy, expensive, and opaque—especially around developer & AI heavyweights like Xcode DerivedData, stale `node_modules` / Rust `target/`, Docker sparse disks, Ollama / HuggingFace weights, and WeChat/Lark caches.
 
-**NexoDisk combines both worlds in a 2.34 MiB native macOS bundle**: a blazing-fast Rust APFS scanner paired with an **explainable 3-tier safety rules engine** and **optional BYOK AI deep analysis**—so you always know *what* a folder is, *what happens if you delete it*, and *whether it rebuilds automatically* before moving anything to Trash.
+**NexoDisk combines both worlds in a 2.53 MiB native macOS bundle**: a blazing-fast Rust APFS scanner paired with an **explainable 3-tier safety rules engine** and **optional BYOK AI deep analysis**—so you always know *what* a folder is, *what happens if you delete it*, and *whether it rebuilds automatically* before moving anything to Trash.
 
 | Metric | **NexoDisk (Tauri v2 + Rust)** | Traditional Visualizers | Black-box Commercial Cleaners |
 | :--- | :--- | :--- | :--- |
-| **macOS DMG Size** | **~2.34 MiB** (`.app` ~4.18 MiB) | ~15 – 40 MiB | ~120 – 250+ MiB |
+| **macOS DMG Size** | **~2.53 MiB** (`.app` ~4.45 MiB) | ~15 – 40 MiB | ~120 – 250+ MiB |
 | **APFS Physical Block Accuracy** | `st_blocks * 512` + iCloud dataless skip | Varies | Opaque |
 | **Explainable Safety Ratings** | **3-Tier (Safe / Review / Protected)** + Impact Guide | Size only | Black-box checkboxes |
 | **AI Deep Inspection (BYOK)** | OpenAI / DeepSeek / Gemini / Claude / Qwen / Ollama | None | None |
@@ -72,19 +72,24 @@ curl -fsSL https://raw.githubusercontent.com/kiorffen/nexodisk/main/install.sh |
 - **Hard-Link Deduplication & Snapshot Awareness**: Deduplicates `(st_dev, st_ino)` hard links and runs read-only `tmutil listlocalsnapshots /` detection so you know why free space might stay unchanged after deletions.
 - **Single-Pass Parallel Engine**: Scans 175,000+ files in ~1.3s with live progress modal and instant **Cancel Scan** support. Works seamlessly on both your boot volume (`Macintosh HD`) and external APFS drives (`/Volumes/*`) or any custom folder.
 
-### 2. Explainable 3-Tier Safety Rules (20+ macOS Hotspots)
+### 2. Explainable 3-Tier Safety Rules (25+ macOS Hotspots) + Home Fallback Scan
 Every scanned item is classified with plain-language explanations (**What it is / Delete impact / Auto-rebuildable / Suggested CLI command**):
-- **Safe to Clean (Green)**: App & browser caches (`~/Library/Caches`), Xcode `DerivedData` & `iOS DeviceSupport`, `pnpm` / `npm` / `bun` / `Cargo` / `Gradle` / `Maven` / `Go` caches, leftover `.dmg`/`.pkg`/`.xip` installers in `~/Downloads`, system/app logs, and dormant project `node_modules` / `target` directories untouched for 30+ days.
-- **Review Carefully (Amber)**: Local AI model weights (`~/.ollama/models`, `~/.cache/huggingface`, `~/.lmstudio/models`), Docker virtual disk data (with one-click copy `docker system prune -a`), iOS Simulators, WeChat/Lark/Telegram media caches, and large unrecognized `~/Library/Application Support` directories.
+- **Safe to Clean (Green)**: App & browser caches (`~/Library/Caches`), **SwiftPM download cache** (`org.swift.swiftpm`, counted separately with zero double-counting), Xcode `DerivedData` & `iOS DeviceSupport`, `pnpm` / `npm` / `bun` / `Cargo` / `Gradle` (`caches` & `wrapper`) / `Maven` / `Go` caches, leftover `.dmg`/`.pkg`/`.xip` installers in `~/Downloads`, system/app logs, and dormant project `node_modules` / `target` directories untouched for 30+ days.
+- **Review Carefully (Amber)**: Local AI model weights (`~/.ollama/models`, `~/.cache/huggingface`, `~/.lmstudio/models`), AI CLI homes (`~/.codex`, `~/.claude`, `~/.gemini`), `~/.swiftpm`, Docker virtual disk data (with one-click copy `docker system prune -a`), iOS Simulators, WeChat/Lark/Telegram media caches, large unrecognized `~/Library/Application Support` directories, and **home directory fallback scan** catching any oversized folder or dotfile directly under `~/` (default ≥ 150 MB, symlinks skipped).
 - **Hardcoded System Protection (Red)**: `/System`, `/usr`, `/Applications`, `~/.ssh`, `~/.gnupg`, `~/Library/Keychains`, `Photos Library`, and home root folders are strictly locked in the Rust backend and can never be deleted—even if an external AI verdict says otherwise.
 
-### 3. Optional AI Deep Scan (Bring Your Own API Key)
+### 3. Installed Apps Manager & Last-Opened Insights
+- **True Total Footprint**: Scans `/Applications` & `~/Applications`, showing a dual-color breakdown of **App Bundle** vs **Related Data** (`Caches` / `HTTPStorages` / `Application Support` / `Containers`).
+- **Accurate Last-Opened Timestamps**: Batch-queries macOS Spotlight (`mdls -plist kMDItemLastUsedDate`) in milliseconds to surface dormant (**>90 days unused**) and **never-opened** apps.
+- **Cache-Only or Full Uninstall**: Pick individual components to clear only caches or move the app bundle together with its leftovers safely to Trash (with confirmation).
+
+### 4. Optional AI Deep Scan (Bring Your Own API Key)
 Local scanning works 100% offline with zero configuration. When you encounter unfamiliar directories in `Application Support` or external drives, optionally plug in your own API key (`⌘,`) to unlock **Batch AI Scan** and **Single-Item AI Inspect**:
 - **Multi-Provider Presets**: One-click presets for **OpenAI**, **DeepSeek**, **Google Gemini**, **Anthropic Claude**, **Qwen (DashScope)**, **OpenRouter**, **Local Ollama (100% offline)**, and custom compatible endpoints, with built-in **Test Connection** latency check.
 - **Strict Zero-Content Privacy**: Only sends sanitized metadata (masked paths with `~/` replacing your username, folder names, physical sizes, file counts, last-modified days, and top child names). **File contents are never read or uploaded.**
 - **Upgrade-Safe Persistence**: Settings and API keys are stored independently at `~/Library/Application Support/nexodisk/settings.json` with automatic schema fallback—upgrading `NexoDisk.app` never wipes your configuration.
 
-### 4. Crafted Matte UI & Seamless macOS Workflow
+### 5. Crafted Matte UI & Seamless macOS Workflow
 - **3-Pane Explainable Workbench**: Minimal sidebar views + fixed-height jitter-free list with drill-down + always-on Safety Inspector.
 - **Zero-Jitter Progress & Permission Guide**: Frosted centered scan progress modal with instant cancel, plus a 2-step drag-and-drop **Full Disk Access** guide that locates `NexoDisk.app` in Finder for effortless setup.
 - **Safe Trash & Tool Handoff**: Every deletion routes through native macOS Trash (`trash` crate) with a two-step confirmation dialog; jump directly to **Finder** or **NexoTerm / Terminal** from any entry.
@@ -123,15 +128,16 @@ nexodisk/
 ├── assets/                   # Glare-free vector logo source (Sector Slice) & 1024px transparent PNG
 ├── docs/                     # Architecture & design decision records (ARCHITECTURE_NOTES.md)
 ├── src/                      # React 19 + TypeScript + Tailwind CSS v4 frontend
-│   ├── components/           # TitleBar / SidebarNav / EntryList / InspectorPanel / BottomBar / SettingsModal / AuthGuideModal
+│   ├── components/           # TitleBar / SidebarNav / EntryList / InspectorPanel / AppsList / AppInspectorPanel / BottomBar / SettingsModal / AuthGuideModal
 │   ├── store/                # Zustand state management (scan, drill-down, AI verdicts, trash queue)
 │   ├── themes/               # 6 matte themes synchronized with NexoTerm
 │   ├── types/                # Strongly-typed IPC & AI provider preset definitions
 │   └── utils/                # Byte formatters & risk styling helpers
 └── src-tauri/                # Rust (Tauri v2) native backend
     └── src/
-        ├── scanner.rs        # Single-pass APFS physical block scanner, iCloud skip, cancel token
-        ├── rules.rs          # 20+ macOS rules & hardcoded system protection allowlist
+        ├── scanner.rs        # Single-pass APFS physical block scanner, home fallback scan, iCloud skip, cancel token
+        ├── apps.rs           # Installed apps scanner with Spotlight kMDItemLastUsedDate & related data matcher
+        ├── rules.rs          # 25+ macOS rules & hardcoded system protection allowlist
         ├── cleaner.rs        # Safe macOS Trash deletion, Finder/NexoTerm handoff, runtime env detection
         ├── ai.rs             # OpenAI & Anthropic protocol client with zero-content metadata sanitization
         ├── settings.rs       # Atomic settings persistence with legacy path auto-migration

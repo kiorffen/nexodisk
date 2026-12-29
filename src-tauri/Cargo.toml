@@ -1,6 +1,6 @@
 [package]
 name = "nexodisk"
-version = "0.1.0"
+version = "0.2.0"
 description = "NexoDisk - Lightweight, explainable macOS disk space analyzer & AI-powered safe cleaner"
 edition = "2021"
 license = "MIT"
@@ -25,6 +25,7 @@ reqwest = { version = "0.12", features = ["json"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time"] }
 chrono = { version = "0.4", features = ["serde"] }
 uuid = { version = "1", features = ["v4"] }
+plist = "1"
 
 [profile.release]
 panic = "abort"

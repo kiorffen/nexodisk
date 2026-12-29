@@ -1,4 +1,5 @@
 mod ai;
+mod apps;
 mod cleaner;
 mod models;
 mod rules;
@@ -9,7 +10,7 @@ use tauri::AppHandle;
 
 use crate::models::{
     AiBatchItemResult, AiConfig, AiScanTarget, AiTestResult, AppSettings, CleanResult, DiskVolume,
-    RuntimeEnvInfo, ScanReport,
+    InstalledAppsReport, RuntimeEnvInfo, ScanReport,
 };
 
 /// 获取所有挂载卷（主盘 + 外置硬盘）
@@ -44,6 +45,14 @@ async fn scan_directory(app: AppHandle, path: String) -> Result<ScanReport, Stri
     tokio::task::spawn_blocking(move || scanner::run_directory_scan(&app, &path))
         .await
         .map_err(|e| format!("目录扫描线程异常：{}", e))?
+}
+
+/// 扫描已安装应用（/Applications & ~/Applications 本体体积 + 关联数据 + 精确最近打开时间）
+#[tauri::command]
+async fn scan_installed_apps() -> Result<InstalledAppsReport, String> {
+    tokio::task::spawn_blocking(apps::scan_installed_apps_core)
+        .await
+        .map_err(|e| format!("已装应用扫描线程异常：{}", e))
 }
 
 /// 立即取消正在进行的扫描
@@ -135,6 +144,7 @@ pub fn run() {
             check_permissions,
             scan_smart,
             scan_directory,
+            scan_installed_apps,
             cancel_scan,
             get_runtime_env,
             reveal_app_bundle,

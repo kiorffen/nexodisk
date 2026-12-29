@@ -1,4 +1,5 @@
 import {
+  AppWindow,
   CheckSquare,
   Cpu,
   HardDrive,
@@ -20,6 +21,7 @@ interface SidebarNavProps {
 export function SidebarNav({ theme }: SidebarNavProps) {
   const {
     report,
+    appsReport,
     navTab,
     setNavTab,
     selectAllSafe,
@@ -106,6 +108,42 @@ export function SidebarNav({ theme }: SidebarNavProps) {
               );
             })}
           </nav>
+        </div>
+
+        {/* 方案 A：独立分组「应用管理 → 已装应用」 */}
+        <div className="pt-3 border-t space-y-1" style={{ borderColor: theme.ui.border }}>
+          <div
+            className="px-2 text-[11px] font-semibold uppercase tracking-wider"
+            style={{ color: theme.ui.textMuted }}
+          >
+            应用管理
+          </div>
+          <button
+            type="button"
+            onClick={() => setNavTab("apps")}
+            className="w-full h-9 px-2.5 rounded-lg flex items-center justify-between text-xs font-medium transition"
+            style={{
+              backgroundColor: navTab === "apps" ? theme.ui.accentSoft : "transparent",
+              color: navTab === "apps" ? theme.ui.accent : theme.ui.textPrimary,
+            }}
+          >
+            <span className="flex items-center gap-2 truncate">
+              <AppWindow
+                className="w-3.5 h-3.5 shrink-0"
+                style={{ color: navTab === "apps" ? theme.ui.accent : theme.ui.accent }}
+              />
+              <span className="truncate">已装应用</span>
+            </span>
+            <span
+              className="font-mono text-[11px] px-1.5 py-0.5 rounded"
+              style={{
+                backgroundColor: navTab === "apps" ? "transparent" : theme.ui.appBg,
+                color: navTab === "apps" ? theme.ui.accent : theme.ui.textMuted,
+              }}
+            >
+              {appsReport ? appsReport.apps.length : "—"}
+            </span>
+          </button>
         </div>
 
         {/* 若当前在任意目录透视模式下，提供快捷返回主盘智能扫描 */}

@@ -149,7 +149,7 @@ export function SettingsModal({ theme }: SettingsModalProps) {
           </div>
 
           <div className="px-2 text-[11px]" style={{ color: theme.ui.textMuted }}>
-            NexoDisk v0.1.0
+            NexoDisk v0.2.0
             <br />
             Tauri v2 · Rust · React
           </div>
@@ -543,7 +543,7 @@ export function SettingsModal({ theme }: SettingsModalProps) {
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-1.5">
                     <label className="font-medium block" style={{ color: theme.ui.textMuted }}>
-                      未知应用目录最小收录阈值 (MB)
+                      未知大目录最小收录阈值 (MB)
                     </label>
                     <input
                       type="number"

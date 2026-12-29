@@ -1,7 +1,7 @@
 {
   "name": "nexodisk",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "NexoDisk - 轻量、透明、支持 AI 深度分析的 macOS 磁盘空间与安全清理工具（Tauri v2 + Rust + React）",
   "type": "module",
   "scripts": {

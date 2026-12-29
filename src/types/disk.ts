@@ -6,9 +6,13 @@ export type ScanCategory = "cache" | "dev" | "ai" | "junk" | "app" | "system" | 
 
 export type AiProtocol = "openai" | "anthropic";
 
-export type NavTab = "overview" | "safe" | "warn" | "dev" | "unknown";
+export type NavTab = "overview" | "safe" | "warn" | "dev" | "unknown" | "apps";
 
 export type SortKey = "size" | "risk" | "stale";
+
+export type AppFilterKey = "all" | "stale90" | "never" | "large";
+
+export type AppSortKey = "total" | "unused" | "bundle";
 
 export interface ChildEntry {
   name: string;
@@ -140,6 +144,40 @@ export interface RuntimeEnvInfo {
   appBundlePath: string | null;
   exePath: string;
   settingsPath: string;
+}
+
+export interface AppRelatedPart {
+  id: string;
+  label: string;
+  path: string;
+  displayPath: string;
+  sizeBytes: number;
+  kind: "bundle" | "cache" | "data" | "container";
+}
+
+export interface InstalledAppEntry {
+  id: string;
+  name: string;
+  version: string;
+  bundleId: string;
+  path: string;
+  displayPath: string;
+  bundleBytes: number;
+  relatedBytes: number;
+  totalBytes: number;
+  lastOpenedAt: string | null;
+  lastOpenedDays: number | null;
+  lastOpenedLabel: string;
+  parts: AppRelatedPart[];
+}
+
+export interface InstalledAppsReport {
+  durationMs: number;
+  totalBundleBytes: number;
+  totalRelatedBytes: number;
+  stale90Count: number;
+  neverOpenedCount: number;
+  apps: InstalledAppEntry[];
 }
 
 export interface AiProviderPreset {

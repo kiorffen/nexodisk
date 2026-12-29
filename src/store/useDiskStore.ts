@@ -5,9 +5,13 @@ import type {
   AiConfig,
   AiScanTarget,
   AiTestResult,
+  AppFilterKey,
   AppSettings,
+  AppSortKey,
   CleanResult,
   DiskVolume,
+  InstalledAppEntry,
+  InstalledAppsReport,
   NavTab,
   RuntimeEnvInfo,
   ScanEntry,
@@ -52,6 +56,14 @@ interface DiskState {
   // AI 分析状态
   aiScanning: boolean;
   aiInspectingId: string | null;
+  // 已安装应用管理状态（方案 A）
+  appsReport: InstalledAppsReport | null;
+  appsScanning: boolean;
+  activeAppId: string | null;
+  appFilter: AppFilterKey;
+  appSort: AppSortKey;
+  appSearch: string;
+  appCheckedParts: Record<string, string[]>;
   // UI 交互状态
   navTab: NavTab;
   sortBy: SortKey;
@@ -69,6 +81,7 @@ interface DiskState {
   initApp: () => Promise<void>;
   refreshVolumes: () => Promise<void>;
   runSmartScan: () => Promise<void>;
+  scanInstalledApps: () => Promise<void>;
   scanDirectory: (path: string, pushHistory?: boolean) => Promise<void>;
   cancelScan: () => Promise<void>;
   goBackDirectory: () => Promise<void>;
@@ -79,6 +92,13 @@ interface DiskState {
   setSortBy: (sort: SortKey) => void;
   setSearchQuery: (q: string) => void;
   setActiveEntryId: (id: string | null) => void;
+  setActiveAppId: (id: string | null) => void;
+  setAppFilter: (f: AppFilterKey) => void;
+  setAppSort: (s: AppSortKey) => void;
+  setAppSearch: (q: string) => void;
+  toggleAppPart: (appId: string, partId: string) => void;
+  selectAppPartsPreset: (app: InstalledAppEntry, mode: "cache-only" | "full-uninstall") => void;
+  trashAppCheckedParts: (app: InstalledAppEntry) => Promise<void>;
   toggleSelectEntry: (id: string) => void;
   selectAllSafe: () => void;
   clearSelection: () => void;
@@ -149,6 +169,13 @@ export const useDiskStore = create<DiskState>((set, get) => ({
   scanProgress: null,
   aiScanning: false,
   aiInspectingId: null,
+  appsReport: null,
+  appsScanning: false,
+  activeAppId: null,
+  appFilter: "all",
+  appSort: "total",
+  appSearch: "",
+  appCheckedParts: {},
   navTab: "overview",
   sortBy: "size",
   searchQuery: "",
@@ -243,6 +270,30 @@ export const useDiskStore = create<DiskState>((set, get) => ({
     }
   },
 
+  scanInstalledApps: async () => {
+    if (!isTauriRuntime()) return;
+    set({ appsScanning: true });
+    try {
+      const appsReport = await invoke<InstalledAppsReport>("scan_installed_apps");
+      // 默认为每款应用预勾选其「关联缓存」部件（不动本体，防止误卸载）
+      const defaultChecked: Record<string, string[]> = {};
+      for (const app of appsReport.apps) {
+        defaultChecked[app.id] = app.parts
+          .filter((p) => p.kind === "cache")
+          .map((p) => p.id);
+      }
+      set({
+        appsReport,
+        appsScanning: false,
+        activeAppId: appsReport.apps[0]?.id ?? null,
+        appCheckedParts: defaultChecked,
+      });
+    } catch (err) {
+      set({ appsScanning: false });
+      get().showToast("error", `扫描已安装应用失败：${String(err)}`);
+    }
+  },
+
   scanDirectory: async (path, pushHistory = true) => {
     if (!isTauriRuntime()) return;
     const prevReport = get().report;
@@ -322,10 +373,119 @@ export const useDiskStore = create<DiskState>((set, get) => ({
 
   setScanProgress: (ev) => set({ scanProgress: ev }),
 
-  setNavTab: (navTab) => set({ navTab }),
+  setNavTab: (navTab) => {
+    set({ navTab });
+    // 首次进入「已装应用」时自动懒加载扫描，不影响主盘启动速度
+    if (navTab === "apps" && !get().appsReport && !get().appsScanning) {
+      void get().scanInstalledApps();
+    }
+  },
   setSortBy: (sortBy) => set({ sortBy }),
   setSearchQuery: (searchQuery) => set({ searchQuery }),
   setActiveEntryId: (activeEntryId) => set({ activeEntryId }),
+  setActiveAppId: (activeAppId) => set({ activeAppId }),
+  setAppFilter: (appFilter) => set({ appFilter }),
+  setAppSort: (appSort) => set({ appSort }),
+  setAppSearch: (appSearch) => set({ appSearch }),
+
+  toggleAppPart: (appId, partId) => {
+    const prev = get().appCheckedParts[appId] ?? [];
+    const exists = prev.includes(partId);
+    const next = exists ? prev.filter((id) => id !== partId) : [...prev, partId];
+    set({
+      appCheckedParts: {
+        ...get().appCheckedParts,
+        [appId]: next,
+      },
+    });
+  },
+
+  selectAppPartsPreset: (app, mode) => {
+    const ids =
+      mode === "full-uninstall"
+        ? app.parts.map((p) => p.id)
+        : app.parts.filter((p) => p.kind === "cache").map((p) => p.id);
+    set({
+      appCheckedParts: {
+        ...get().appCheckedParts,
+        [app.id]: ids,
+      },
+    });
+  },
+
+  trashAppCheckedParts: async (app) => {
+    if (!isTauriRuntime()) return;
+    const checkedIds = get().appCheckedParts[app.id] ?? [];
+    const targetParts = app.parts.filter((p) => checkedIds.includes(p.id));
+    if (targetParts.length === 0) return;
+
+    set({ cleaning: true });
+    try {
+      const result = await invoke<CleanResult>("trash_paths", {
+        paths: targetParts.map((p) => p.path),
+      });
+      const trashedSet = new Set(result.trashedPaths);
+      const removedBundle = trashedSet.has(app.path);
+
+      const currentApps = get().appsReport;
+      if (currentApps) {
+        const nextApps = currentApps.apps
+          .map((item) => {
+            if (item.id !== app.id) return item;
+            if (removedBundle) return null;
+            const leftParts = item.parts.filter((p) => !trashedSet.has(p.path));
+            const relatedBytes = leftParts
+              .filter((p) => p.kind !== "bundle")
+              .reduce((s, p) => s + p.sizeBytes, 0);
+            return {
+              ...item,
+              parts: leftParts,
+              relatedBytes,
+              totalBytes: item.bundleBytes + relatedBytes,
+            };
+          })
+          .filter((x): x is InstalledAppEntry => x !== null);
+
+        set({
+          appsReport: {
+            ...currentApps,
+            totalBundleBytes: nextApps.reduce((s, a) => s + a.bundleBytes, 0),
+            totalRelatedBytes: nextApps.reduce((s, a) => s + a.relatedBytes, 0),
+            stale90Count: nextApps.filter(
+              (a) => a.lastOpenedDays !== null && a.lastOpenedDays >= 90,
+            ).length,
+            neverOpenedCount: nextApps.filter((a) => a.lastOpenedDays === null).length,
+            apps: nextApps,
+          },
+          activeAppId: removedBundle ? nextApps[0]?.id ?? null : app.id,
+          appCheckedParts: {
+            ...get().appCheckedParts,
+            [app.id]: [],
+          },
+        });
+      }
+
+      await get().refreshVolumes();
+      set({ cleaning: false });
+
+      if (result.failed.length > 0) {
+        get().showToast(
+          "warn",
+          `已移至废纸篓释放 ${formatBytes(result.freedBytes)}，另有 ${result.failed.length} 项失败（${result.failed[0].reason}）`,
+        );
+      } else {
+        get().showToast(
+          "success",
+          removedBundle
+            ? `已将 ${app.name} 及所选关联残留移至废纸篓，预计释放 ${formatBytes(result.freedBytes)}`
+            : `已清理 ${app.name} 的所选关联数据，释放 ${formatBytes(result.freedBytes)}（保留应用本体）`,
+        );
+      }
+    } catch (err) {
+      set({ cleaning: false });
+      get().showToast("error", `清理应用失败：${String(err)}`);
+    }
+  },
 
   toggleSelectEntry: (id) => {
     const entry = get().report?.entries.find((e) => e.id === id);

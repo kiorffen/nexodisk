@@ -1,6 +1,8 @@
 import { listen } from "@tauri-apps/api/event";
 import { Loader2, Sparkles, X } from "lucide-react";
 import { useEffect } from "react";
+import { AppInspectorPanel } from "./components/AppInspectorPanel";
+import { AppsList } from "./components/AppsList";
 import { AuthGuideModal } from "./components/AuthGuideModal";
 import { BottomBar } from "./components/BottomBar";
 import { EntryList } from "./components/EntryList";
@@ -14,7 +16,7 @@ import type { ScanProgressEvent } from "./types/disk";
 import { isTauriRuntime } from "./utils/format";
 
 export function App() {
-  const { settings, aiScanning, initApp, setScanProgress, openSettings, toast, dismissToast } =
+  const { settings, navTab, aiScanning, initApp, setScanProgress, openSettings, toast, dismissToast } =
     useDiskStore();
 
   const theme = getThemeById(settings.themeId);
@@ -58,11 +60,20 @@ export function App() {
     >
       <TitleBar theme={theme} />
 
-      {/* 方案 A 核心三栏布局：左侧导航轨 + 中间空间清单 + 右侧可解释安全检查器 */}
+      {/* 方案 A 核心三栏布局：左侧导航轨 + 中间清单（清理视图 / 已装应用）+ 右侧检查器 */}
       <div className="flex-1 min-h-0 flex overflow-hidden">
         <SidebarNav theme={theme} />
-        <EntryList theme={theme} />
-        <InspectorPanel theme={theme} />
+        {navTab === "apps" ? (
+          <>
+            <AppsList theme={theme} />
+            <AppInspectorPanel theme={theme} />
+          </>
+        ) : (
+          <>
+            <EntryList theme={theme} />
+            <InspectorPanel theme={theme} />
+          </>
+        )}
       </div>
 
       <BottomBar theme={theme} />

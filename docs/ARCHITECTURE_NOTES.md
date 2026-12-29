@@ -49,3 +49,25 @@
   2. **完全磁盘访问权限引导（AuthGuideModal）**：点「前往授权」弹出 2 步拖拽引导小窗，后端 `detect_runtime_env` 自动区分正式 `NexoDisk.app` 与开发模式 `tauri:dev`，提供一键打开系统设置、一键 Finder 定位应用（方便直接拖入列表）与即时复检。
   3. **配置跨版本永久保留**：配置文件固定存于独立目录 `~/Library/Application Support/nexodisk/settings.json`（自动无缝迁移旧版 `com.nexodisk.app/settings.json`，且结构体全量 `#[serde(default)]`），覆盖升级版本永不丢失 API Key 与主题偏好。
 
+---
+
+## ADR-006 · 已安装应用空间与最近打开时间（方案 A）
+
+- **状态**：已实施（`v0.2.0`）
+- **决策**：
+  1. 左侧导航轨新增独立分组 **「应用管理 → 已装应用」**，与日常「清理视图」心智隔离，首次点击按需懒加载扫描，不影响启动速度。
+  2. 后端 `apps.rs` 批量调用 macOS `mdls -plist` 一次性获取 `/Applications` 与 `~/Applications` 所有应用的 `kMDItemLastUsedDate`（精确最后打开时间，从未打开明确标注）、版本与 Bundle ID，并发统计 App 本体体积并自动匹配 `Caches / HTTPStorages / Application Support / Containers` 关联伴生数据。
+  3. 列表行采用双色细条（天蓝 = App 本体，柔紫 = 关联数据）+ 吃灰（>90 天 / 从未打开）过滤胶囊；右侧专属检查器支持「仅选关联缓存」与「全选彻底卸载」两种预设，均经二次确认后安全移入 macOS 废纸篓。
+
+---
+
+## ADR-007 · 主目录兜底扫描与 AI / SwiftPM 内置规则（v0.2.0）
+
+- **状态**：已实施（`v0.2.0`）
+- **背景**：此前智能扫描仅覆盖内置固定路径与 `~/Library/Application Support`，导致用户主目录 `~/` 下任意新建的临时大目录（如 `~/swift-download/`、`~/yb-sandbox`）及未录入的点目录（如 `~/.codex`、`~/.gemini`、`~/.local`、`~/.nvm`）完全漏扫。
+- **决策**：
+  1. 在 `scanner.rs` 新增 `scan_unknown_home_dirs`：并发扫描 `~/` 下一级非保护目录及隐藏点目录，复用 `min_unknown_mb`（默认 150 MB）阈值，严格跳过软链接（防跨盘重复）、保护根目录及已被内置规则覆盖的一级根名。
+  2. 在 `rules.rs` 补齐 `swiftpm-cache`（`~/Library/Caches/org.swift.swiftpm`，并从 `user-caches` 中精确扣除防重复计费）、`dot-swiftpm`、`gradle-wrapper`、`codex-home`、`claude-home`、`gemini-home` 6 条常见规则。
+
+
+

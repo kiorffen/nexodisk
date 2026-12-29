@@ -196,6 +196,49 @@ pub struct RuntimeEnvInfo {
     pub settings_path: String,
 }
 
+/// 单个已安装应用的构成部件（本体 / 缓存 / 应用数据 / 容器）
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppRelatedPart {
+    pub id: String,
+    pub label: String,
+    pub path: String,
+    pub display_path: String,
+    pub size_bytes: u64,
+    pub kind: String, // "bundle" | "cache" | "data" | "container"
+}
+
+/// 已安装应用占用与最近打开时间条目
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstalledAppEntry {
+    pub id: String,
+    pub name: String,
+    pub version: String,
+    pub bundle_id: String,
+    pub path: String,
+    pub display_path: String,
+    pub bundle_bytes: u64,
+    pub related_bytes: u64,
+    pub total_bytes: u64,
+    pub last_opened_at: Option<String>,
+    pub last_opened_days: Option<u64>,
+    pub last_opened_label: String,
+    pub parts: Vec<AppRelatedPart>,
+}
+
+/// 已安装应用扫描汇总报告
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstalledAppsReport {
+    pub duration_ms: u64,
+    pub total_bundle_bytes: u64,
+    pub total_related_bytes: u64,
+    pub stale_90_count: usize,
+    pub never_opened_count: usize,
+    pub apps: Vec<InstalledAppEntry>,
+}
+
 impl Default for AppSettings {
     fn default() -> Self {
         Self {

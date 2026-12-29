@@ -10,6 +10,8 @@ interface BottomBarProps {
 export function BottomBar({ theme }: BottomBarProps) {
   const {
     report,
+    appsReport,
+    navTab,
     selectedIds,
     clearSelection,
     openConfirmClean,
@@ -30,6 +32,45 @@ export function BottomBar({ theme }: BottomBarProps) {
   const selectedEntries = entries.filter((e) => selectedIds.has(e.id));
   const selectedBytes = selectedEntries.reduce((s, e) => s + e.sizeBytes, 0);
   const warnSelected = selectedEntries.filter((e) => e.risk === "warn");
+
+  if (navTab === "apps") {
+    return (
+      <footer
+        className="h-11 shrink-0 px-4 border-t flex items-center justify-between gap-4 text-xs select-none"
+        style={{
+          backgroundColor: theme.ui.titlebarBg,
+          borderColor: theme.ui.border,
+        }}
+      >
+        <div className="flex items-center gap-4 min-w-0">
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span className="w-2 h-2 rounded-full" style={{ backgroundColor: theme.ui.accent }} />
+            <span style={{ color: theme.ui.textMuted }}>App 本体：</span>
+            <span className="font-mono font-semibold" style={{ color: theme.ui.textPrimary }}>
+              {formatBytes(appsReport?.totalBundleBytes ?? 0)}
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span className="w-2 h-2 rounded-full" style={{ backgroundColor: theme.ui.purple }} />
+            <span style={{ color: theme.ui.textMuted }}>关联数据：</span>
+            <span className="font-mono font-semibold" style={{ color: theme.ui.textPrimary }}>
+              {formatBytes(appsReport?.totalRelatedBytes ?? 0)}
+            </span>
+          </div>
+          <div className="hidden sm:flex items-center gap-1.5 shrink-0">
+            <span className="w-2 h-2 rounded-full" style={{ backgroundColor: theme.ui.warn }} />
+            <span style={{ color: theme.ui.textMuted }}>吃灰(&gt;90天) / 从未打开：</span>
+            <span className="font-mono font-semibold" style={{ color: theme.ui.warn }}>
+              {appsReport?.stale90Count ?? 0} / {appsReport?.neverOpenedCount ?? 0} 款
+            </span>
+          </div>
+        </div>
+        <span className="font-mono text-[11px] truncate" style={{ color: theme.ui.textMuted }}>
+          Spotlight 精准读取最后打开时间 · 右侧可单选清缓存或彻底卸载
+        </span>
+      </footer>
+    );
+  }
 
   return (
     <>
